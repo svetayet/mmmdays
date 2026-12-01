@@ -1,4 +1,4 @@
-# MmmDays: генератор иконок — «календарик из круглых точечек» (промо-палитра).
+# MmmDays: генератор иконок — знак «4 точки, отмеченный день» (розовая палитра).
 # Запуск: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icons.ps1 [-Verify]
 param([switch]$Verify)
 
@@ -8,14 +8,11 @@ $root = Split-Path $PSScriptRoot -Parent
 $outDir = Join-Path $root 'public/icons'
 New-Item -ItemType Directory -Force $outDir | Out-Null
 
-$Bg     = [System.Drawing.Color]::FromArgb(130, 122, 130)  # #827A82 card
-$Deep   = [System.Drawing.Color]::FromArgb(103,  95, 104)  # #675F68 deep
-$Accent = [System.Drawing.Color]::FromArgb(232, 154, 164)  # #E89AA4 accent
-$Light  = [System.Drawing.Color]::FromArgb(244, 198, 204)  # #F4C6CC light
-
-$HeavyDays = @(11, 12, 13, 14, 15)
-$LightDay  = 17
-$TodayDay  = 24
+$Bg     = [System.Drawing.Color]::FromArgb(232, 154, 164)  # #E89AA4 фон иконки (акцент промо-палитры)
+$Quiet  = [System.Drawing.Color]::FromArgb(244, 198, 204)  # #F4C6CC тихие точки
+$Marked = [System.Drawing.Color]::FromArgb(245, 246, 247)  # #F5F6F7 отмеченный день (почти белый)
+$Accent = [System.Drawing.Color]::FromArgb(232, 154, 164)  # #E89AA4 — для Draw-Mark (favicon, не меняется)
+$Light  = [System.Drawing.Color]::FromArgb(244, 198, 204)  # #F4C6CC — для Draw-Mark (favicon, не меняется)
 
 function New-Canvas([int]$size) {
   $bmp = New-Object System.Drawing.Bitmap($size, $size)
@@ -44,46 +41,36 @@ function Get-RoundedRectPath([float]$x, [float]$y, [float]$w, [float]$h, [float]
   $p
 }
 
-function Draw-DotCalendar($c, [bool]$fullBleed) {
+function Draw-Dot($g, $brush, [float]$cx, [float]$cy, [float]$r) {
+  $g.FillEllipse($brush, [float]($cx - $r), [float]($cy - $r), [float](2 * $r), [float](2 * $r))
+}
+
+# Знак «4 точки»: сетка 2×2 по центру, отмеченный день — нижняя правая,
+# крупнее остальных и почти белый. Геометрия из утверждённого SVG-макета
+# MDAYS-1 (viewBox 512): центры сетки по осям 189.5 и 322.5, тихие точки
+# r=33, отмеченная r=62; у обычных иконок фон — скруглённый квадрат rx=140
+# (27% стороны), у maskable/apple фон на всю площадь — форму обрежет лаунчер.
+function Draw-FourDots($c, [bool]$fullBleed) {
   $g = $c.G; $s = [float]$c.Size
   $bgBrush = New-Object System.Drawing.SolidBrush($Bg)
   if ($fullBleed) {
     $g.FillRectangle($bgBrush, 0.0, 0.0, $s, $s)
   } else {
-    $path = Get-RoundedRectPath 0.0 0.0 $s $s (0.225 * $s)
+    $path = Get-RoundedRectPath 0.0 0.0 $s $s ((140.0 / 512.0) * $s)
     $g.FillPath($bgBrush, $path)
     $path.Dispose()
   }
-  # fullBleed (maskable/apple): сетка целиком в безопасной зоне — диагональ ≤ 80% стороны
-  $gridW = if ($fullBleed) { 0.60 * $s } else { 0.70 * $s }
-  $cell  = $gridW / 7.0
-  $gridH = 5.0 * $cell
-  $dot   = 0.45 * $cell
-  $x0 = ($s - $gridW) / 2.0
-  $y0 = ($s - $gridH) / 2.0
-  $deepB   = New-Object System.Drawing.SolidBrush($Deep)
-  $accentB = New-Object System.Drawing.SolidBrush($Accent)
-  $lightB  = New-Object System.Drawing.SolidBrush($Light)
-  for ($i = 0; $i -lt 35; $i++) {
-    $day = $i + 1
-    $cx = $x0 + ($i % 7) * $cell + $cell / 2.0
-    $cy = $y0 + [Math]::Floor($i / 7) * $cell + $cell / 2.0
-    if ($day -eq $TodayDay) {
-      $g.FillEllipse($deepB, [float]($cx - $dot / 2), [float]($cy - $dot / 2), [float]$dot, [float]$dot)
-      $ringD = $dot * 1.5
-      $pen = New-Object System.Drawing.Pen($Accent, [float]($dot * 0.28))
-      $g.DrawEllipse($pen, [float]($cx - $ringD / 2), [float]($cy - $ringD / 2), [float]$ringD, [float]$ringD)
-      $pen.Dispose()
-    } elseif ($HeavyDays -contains $day) {
-      $g.FillEllipse($accentB, [float]($cx - $dot / 2), [float]($cy - $dot / 2), [float]$dot, [float]$dot)
-    } elseif ($day -eq $LightDay) {
-      $d2 = 0.72 * $dot
-      $g.FillEllipse($lightB, [float]($cx - $d2 / 2), [float]($cy - $d2 / 2), [float]$d2, [float]$d2)
-    } else {
-      $g.FillEllipse($deepB, [float]($cx - $dot / 2), [float]($cy - $dot / 2), [float]$dot, [float]$dot)
-    }
-  }
-  $deepB.Dispose(); $accentB.Dispose(); $lightB.Dispose(); $bgBrush.Dispose()
+  $c1 = (189.5 / 512.0) * $s
+  $c2 = (322.5 / 512.0) * $s
+  $rQuiet = (33.0 / 512.0) * $s
+  $rMark  = (62.0 / 512.0) * $s
+  $quietB  = New-Object System.Drawing.SolidBrush($Quiet)
+  $markedB = New-Object System.Drawing.SolidBrush($Marked)
+  Draw-Dot $g $quietB $c1 $c1 $rQuiet
+  Draw-Dot $g $quietB $c2 $c1 $rQuiet
+  Draw-Dot $g $quietB $c1 $c2 $rQuiet
+  Draw-Dot $g $markedB $c2 $c2 $rMark
+  $quietB.Dispose(); $markedB.Dispose(); $bgBrush.Dispose()
 }
 
 # «Кружок в кружочке» — фирменный знак промо-героя (favicon).
@@ -101,25 +88,23 @@ function Draw-Mark($c) {
 }
 
 Write-Host 'MmmDays icons:'
-$c = New-Canvas 512; Draw-DotCalendar $c $false; Save-Canvas $c 'icon-512.png'
-$c = New-Canvas 192; Draw-DotCalendar $c $false; Save-Canvas $c 'icon-192.png'
-$c = New-Canvas 512; Draw-DotCalendar $c $true;  Save-Canvas $c 'maskable-512.png'
-$c = New-Canvas 180; Draw-DotCalendar $c $true;  Save-Canvas $c 'apple-touch-icon.png'
-$c = New-Canvas 32;  Draw-Mark $c;               Save-Canvas $c 'favicon-32.png'
+$c = New-Canvas 512; Draw-FourDots $c $false; Save-Canvas $c 'icon-512.png'
+$c = New-Canvas 192; Draw-FourDots $c $false; Save-Canvas $c 'icon-192.png'
+$c = New-Canvas 512; Draw-FourDots $c $true;  Save-Canvas $c 'maskable-512.png'
+$c = New-Canvas 180; Draw-FourDots $c $true;  Save-Canvas $c 'apple-touch-icon.png'
+$c = New-Canvas 32;  Draw-Mark $c;            Save-Canvas $c 'favicon-32.png'
 
 if ($Verify) {
-  # выборочная проверка цветов: сетка 512-й иконки, геометрия та же, что при отрисовке
+  # выборочная проверка цветов icon-512.png под новую геометрию (viewBox 512)
   $bmp = New-Object System.Drawing.Bitmap((Join-Path $outDir 'icon-512.png'))
   function Sample([string]$label, [int]$x, [int]$y) {
     $p = $bmp.GetPixel($x, $y)
     '{0,-13} ({1,3},{2,3}) -> #{3:X2}{4:X2}{5:X2} a={6}' -f $label, $x, $y, $p.R, $p.G, $p.B, $p.A
   }
-  $gridW = 0.70 * 512; $cell = $gridW / 7.0; $x0 = (512 - $gridW) / 2.0; $y0 = (512 - 5.0 * $cell) / 2.0
-  Sample 'bg'          256  10
-  Sample 'corner'        4   4
-  Sample 'deep(day1)'  ([int]($x0 + $cell / 2))         ([int]($y0 + $cell / 2))
-  Sample 'heavy(day13)' ([int]($x0 + 5 * $cell + $cell / 2)) ([int]($y0 + $cell + $cell / 2))
-  Sample 'light(day17)' ([int]($x0 + 2 * $cell + $cell / 2)) ([int]($y0 + 2 * $cell + $cell / 2))
-  Sample 'today-ring'  ([int]($x0 + 2 * $cell + $cell / 2)) ([int]($y0 + 3 * $cell + $cell / 2))
+  Sample 'corner'     4   4    # за скруглением — прозрачно
+  Sample 'bg'         256 10   # фон #E89AA4
+  Sample 'quiet(tl)'  190 190  # тихая точка #F4C6CC
+  Sample 'quiet(bl)'  190 322  # тихая точка #F4C6CC
+  Sample 'marked(br)' 322 322  # отмеченный день #F5F6F7
   $bmp.Dispose()
 }
