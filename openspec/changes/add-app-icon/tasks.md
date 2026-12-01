@@ -16,7 +16,7 @@
 
 ## 4. Проверки репы
 
-- [ ] 4.1 Прогнать проверки репы. Verify: `npm run test` и `npm run build` — оба без ошибок.
+- [x] 4.1 Прогнать проверки репы. Verify: `npm run test` и `npm run build` — оба без ошибок.
 
 ## Workflow follow-up
 
