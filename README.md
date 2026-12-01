@@ -87,7 +87,7 @@ npm run build
 | `src/i18n/` | Словари ru/en и хелперы (падежи слов «день/дня/дней», названия месяцев) |
 | `src/storage.ts`, `src/store.ts` | Чтение/запись `localStorage` и стор с подписками (единственный источник правды) |
 | `src/dataio.ts` | Экспорт/импорт бэкапов |
-| `scripts/gen-icons.mjs` | Генератор PNG-иконок без зависимостей (`node scripts/gen-icons.mjs`) |
+| `scripts/make-icons.ps1` | Генератор PNG-иконок без зависимостей (PowerShell + GDI+; `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icons.ps1`) |
 | `docs/superpowers/` | Дизайн-документ и план реализации |
 
 ## Стек
